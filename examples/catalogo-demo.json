@@ -1,0 +1,57 @@
+{
+  "catalog": {
+    "path": "catalogs/cafe-de-barrio",
+    "data": {
+      "name": "Café de Barrio",
+      "description": "Café de especialidad y piezas para disfrutar tu ritual de cada día.",
+      "coverImageUrl": "https://images.unsplash.com/photo-1442512595331-e89e73853f31?auto=format&fit=crop&w=1200&q=85",
+      "published": true
+    }
+  },
+  "products": [
+    {
+      "path": "catalogs/cafe-de-barrio/products/cafe-de-origen",
+      "data": {
+        "name": "Café de origen",
+        "description": "Grano de altura, notas a chocolate y caramelo. Bolsa de 500 g.",
+        "imageUrl": "https://images.unsplash.com/photo-1552346989-e069318e20a5?auto=format&fit=crop&w=1000&q=85",
+        "price": 285,
+        "currency": "MXN",
+        "available": true
+      }
+    },
+    {
+      "path": "catalogs/cafe-de-barrio/products/mezcla-de-la-casa",
+      "data": {
+        "name": "Mezcla de la casa",
+        "description": "Una mezcla balanceada para preparar espresso o café filtrado. Bolsa de 500 g.",
+        "imageUrl": "https://images.unsplash.com/photo-1447933601403-0c6688de566e?auto=format&fit=crop&w=1000&q=85",
+        "price": 245,
+        "currency": "MXN",
+        "available": true
+      }
+    },
+    {
+      "path": "catalogs/cafe-de-barrio/products/prensa-francesa",
+      "data": {
+        "name": "Prensa francesa",
+        "description": "Prensa de vidrio y acero inoxidable, capacidad de 600 ml.",
+        "imageUrl": "https://images.unsplash.com/photo-1517256673644-36ad11246d21?auto=format&fit=crop&w=1000&q=85",
+        "price": 590,
+        "currency": "MXN",
+        "available": true
+      }
+    },
+    {
+      "path": "catalogs/cafe-de-barrio/products/taza-ceramica",
+      "data": {
+        "name": "Taza de cerámica",
+        "description": "Taza artesanal esmaltada, hecha a mano en pequeños lotes.",
+        "imageUrl": "https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?auto=format&fit=crop&w=1000&q=85",
+        "price": 320,
+        "currency": "MXN",
+        "available": false
+      }
+    }
+  ]
+}

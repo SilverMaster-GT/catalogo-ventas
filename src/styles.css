@@ -1,1 +1,49 @@
-/* You can add global styles to this file, and also import other style files */
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap');
+
+:root {
+  color-scheme: light;
+  --page: #f7f6f2;
+  --ink: #1c2822;
+  --muted: #748078;
+  --line: #e8e9e3;
+  --green: #245c43;
+  --green-dark: #193f2e;
+  --orange: #e4955f;
+  font-family: 'DM Sans', sans-serif;
+  background: var(--page);
+  color: var(--ink);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+html {
+  --mat-sys-primary: #245c43;
+  --mat-sys-on-primary: #fff;
+  --mat-sys-secondary: #e4955f;
+  --mat-sys-on-secondary: #1c2822;
+  --mat-sys-tertiary: #e4955f;
+  --mat-sys-on-tertiary: #1c2822;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+button,
+a {
+  font: inherit;
+}
+
+a {
+  color: inherit;
+}
+
+.serif {
+  font-family: 'Playfair Display', Georgia, serif;
+}

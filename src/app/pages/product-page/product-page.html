@@ -1,0 +1,91 @@
+<main class="product-page">
+  <header class="topbar">
+    <a class="brand" routerLink="/" aria-label="Volver al inicio">
+      <span class="brand-mark">C</span>
+      <span>cataloga<span class="brand-dot">.</span></span>
+    </a>
+    <span class="top-note">DETALLES DEL PRODUCTO</span>
+  </header>
+
+  <nav class="breadcrumbs" aria-label="Ruta de navegación">
+    <a routerLink="/">Inicio</a>
+    <span>/</span>
+    <a [routerLink]="['/', catalogSlug()]">{{ catalog()?.name || catalogSlug() }}</a>
+    <span>/</span>
+    <span>{{ product()?.name || 'Producto' }}</span>
+  </nav>
+
+  @if (loading()) {
+    <section class="loading-state" aria-label="Cargando producto">
+      <span class="loading-orb"></span>
+      <p>Preparando los detalles...</p>
+    </section>
+  } @else if (error()) {
+    <section class="message-state" role="alert">
+      <span class="message-symbol">!</span>
+      <h1 class="serif">No pudimos abrir este producto</h1>
+      <p>{{ error() }}</p>
+      <a [routerLink]="['/', catalogSlug()]" class="text-link"
+        >Volver a la colección <span aria-hidden="true">↗</span></a
+      >
+    </section>
+  } @else if (!catalog() || !product()) {
+    <section class="message-state">
+      <span class="message-symbol">?</span>
+      <h1 class="serif">Producto no disponible</h1>
+      <p>Este producto no existe o ya no está disponible en esta colección.</p>
+      <a [routerLink]="['/', catalogSlug()]" class="text-link"
+        >Volver a la colección <span aria-hidden="true">↗</span></a
+      >
+    </section>
+  } @else {
+    <section class="product-detail">
+      <div class="detail-image">
+        @if (product()?.imageUrl) {
+          <img [src]="product()?.imageUrl" [alt]="product()?.name" />
+        } @else {
+          <div class="product-placeholder" aria-hidden="true">
+            <span class="placeholder-disc"></span>
+            <span class="placeholder-base"></span>
+          </div>
+        }
+        <span class="image-note">SELECCIONADO PARA TI</span>
+      </div>
+
+      <div class="detail-copy">
+        <span class="eyebrow"><span class="eyebrow-line"></span> {{ catalog()?.name }}</span>
+        <mat-chip-set class="availability-chip-set" aria-label="Disponibilidad del producto">
+          <mat-chip class="availability-chip">DISPONIBLE</mat-chip>
+        </mat-chip-set>
+        <h1 class="serif">{{ product()?.name }}</h1>
+        <p class="description">
+          {{
+            product()?.description ||
+              'Una pieza especial, elegida para formar parte de esta colección.'
+          }}
+        </p>
+        <div class="price">
+          {{
+            product()?.price | currency: product()?.currency || 'MXN' : 'symbol' : '1.2-2' : 'es-MX'
+          }}
+        </div>
+        <p class="availability"><span></span> Disponible en este momento</p>
+        <div class="detail-actions">
+          <a matButton="outlined" [routerLink]="['/', catalogSlug()]">Volver a la colección</a>
+        </div>
+        <div class="detail-note">
+          <span class="note-mark">✳</span>
+          <p>Explora la colección completa para encontrar más productos especiales.</p>
+        </div>
+      </div>
+    </section>
+  }
+
+  <footer class="footer">
+    <a class="brand footer-brand" routerLink="/">
+      <span class="brand-mark">C</span>
+      <span>cataloga<span class="brand-dot">.</span></span>
+    </a>
+    <span>Un escaparate para tus mejores hallazgos.</span>
+  </footer>
+</main>

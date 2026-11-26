@@ -1,0 +1,133 @@
+<main class="storefront">
+  <header class="topbar">
+    <a class="brand" routerLink="/" aria-label="Volver al inicio">
+      <span class="brand-mark">C</span>
+      <span>cataloga<span class="brand-dot">.</span></span>
+    </a>
+    <span class="top-note">COLECCIÓN DIGITAL</span>
+  </header>
+
+  @if (loading()) {
+    <section class="loading-state" aria-label="Cargando catálogo">
+      <span class="loading-orb"></span>
+      <p>Preparando la colección...</p>
+    </section>
+  } @else if (error()) {
+    <section class="message-state" role="alert">
+      <span class="message-symbol">!</span>
+      <h1 class="serif">No pudimos abrir este catálogo</h1>
+      <p>{{ error() }}</p>
+      <a routerLink="/" class="text-link">Volver al inicio <span aria-hidden="true">↗</span></a>
+    </section>
+  } @else if (!catalog()) {
+    <section class="message-state">
+      <span class="message-symbol">?</span>
+      <h1 class="serif">Este catálogo no existe</h1>
+      <p>Revisa el enlace o vuelve al inicio para buscar otra colección.</p>
+      <a routerLink="/" class="text-link">Volver al inicio <span aria-hidden="true">↗</span></a>
+    </section>
+  } @else {
+    <section class="catalog-hero">
+      <div class="hero-copy">
+        <span class="eyebrow"><span class="eyebrow-line"></span> UNA COLECCIÓN PARA TI</span>
+        <h1 class="serif">{{ catalog()?.name }}</h1>
+        <p>
+          {{ catalog()?.description || 'Descubre nuestra selección de productos disponibles.' }}
+        </p>
+        <div class="collection-count">
+          <span class="count-dot"></span>
+          {{ products().length }}
+          {{ products().length === 1 ? 'producto disponible' : 'productos disponibles' }}
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        @if (catalog()?.coverImageUrl) {
+          <img [src]="catalog()?.coverImageUrl" [alt]="''" />
+        } @else {
+          <div class="hero-shape shape-large"></div>
+          <div class="hero-shape shape-small"></div>
+          <span class="hero-flower">✳</span>
+        }
+        <span class="hero-art-caption">CURADO CON CARIÑO</span>
+      </div>
+    </section>
+
+    <section class="products-section">
+      <div class="section-heading">
+        <div>
+          <span class="eyebrow">LA SELECCIÓN</span>
+          <h2 class="serif">Productos disponibles</h2>
+        </div>
+        @if (products().length > 0) {
+          <span class="result-count">{{ products().length }} artículos</span>
+        }
+      </div>
+
+      @if (products().length === 0) {
+        <div class="empty-state">
+          <div class="empty-icon" aria-hidden="true"><span></span><span></span><span></span></div>
+          <span class="empty-label">CATÁLOGO SIN PRODUCTOS</span>
+          <h3 class="serif">VACÍO</h3>
+          <p>
+            Por ahora no hay productos disponibles en esta colección.<br />Vuelve pronto para
+            descubrir novedades.
+          </p>
+        </div>
+      } @else {
+        <div class="product-grid">
+          @for (product of products(); track product.id) {
+            <article class="product-item">
+              <a
+                class="product-image"
+                [routerLink]="['/', catalog()?.id, product.id]"
+                [attr.aria-label]="'Ver ' + product.name"
+              >
+                @if (product.imageUrl) {
+                  <img [src]="product.imageUrl" [alt]="product.name" loading="lazy" />
+                } @else {
+                  <div class="product-placeholder" aria-hidden="true">
+                    <span class="placeholder-disc"></span>
+                    <span class="placeholder-base"></span>
+                  </div>
+                }
+                <mat-chip-set
+                  class="availability-chip-set"
+                  aria-label="Disponibilidad del producto"
+                >
+                  <mat-chip class="availability-chip">DISPONIBLE</mat-chip>
+                </mat-chip-set>
+                <span class="image-arrow" aria-hidden="true">↗</span>
+              </a>
+              <div class="product-info">
+                <div>
+                  <h3>{{ product.name }}</h3>
+                  <p>{{ product.description || 'Una pieza especial de nuestra colección.' }}</p>
+                </div>
+                <div class="product-bottom">
+                  <span class="price">{{
+                    product.price | currency: product.currency : 'symbol' : '1.2-2' : 'es-MX'
+                  }}</span>
+                  <a
+                    matButton="filled"
+                    class="product-action"
+                    [routerLink]="['/', catalog()?.id, product.id]"
+                  >
+                    Ver producto
+                  </a>
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+  }
+
+  <footer class="footer">
+    <a class="brand footer-brand" routerLink="/">
+      <span class="brand-mark">C</span>
+      <span>cataloga<span class="brand-dot">.</span></span>
+    </a>
+    <span>Un escaparate para tus mejores hallazgos.</span>
+  </footer>
+</main>

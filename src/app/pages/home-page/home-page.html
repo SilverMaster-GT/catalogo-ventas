@@ -1,0 +1,69 @@
+<main class="home">
+  <div class="topbar">
+    <a class="brand" routerLink="/" aria-label="Inicio de catálogo">
+      <span class="brand-mark">C</span>
+      <span>cataloga<span class="brand-dot">.</span></span>
+    </a>
+    <span class="top-note">TU ESPACIO, TU ESTILO</span>
+  </div>
+
+  <section class="intro">
+    <div class="intro-copy">
+      <span class="eyebrow"><span class="eyebrow-line"></span> CATÁLOGOS QUE INSPIRAN</span>
+      <h1 class="serif">Todo lo que buscas,<br /><em>en un solo lugar.</em></h1>
+      <p class="lead">
+        Un escaparate digital para descubrir productos especiales. Cada colección tiene su propio
+        espacio y cada producto, su propia historia.
+      </p>
+      <div class="setup-note" [class.ready]="firebaseConfigured">
+        <span class="setup-dot"></span>
+        @if (firebaseConfigured) {
+          Firebase está conectado. Visita tu catálogo usando su dirección.
+        } @else {
+          Configura Firebase para publicar tus catálogos y productos.
+        }
+      </div>
+    </div>
+    <div class="intro-art" aria-hidden="true">
+      <div class="art-orbit orbit-one"></div>
+      <div class="art-orbit orbit-two"></div>
+      <div class="art-card">
+        <div class="art-sun"></div>
+        <div class="art-vase"></div>
+        <div class="art-leaf leaf-one"></div>
+        <div class="art-leaf leaf-two"></div>
+        <span class="art-caption">HECHO PARA DESCUBRIR</span>
+      </div>
+      <span class="art-spark spark-one">✳</span>
+      <span class="art-spark spark-two">✳</span>
+    </div>
+  </section>
+
+  <section class="how">
+    <div>
+      <span class="eyebrow">ASÍ DE FÁCIL</span>
+      <h2 class="serif">Explora por colección</h2>
+    </div>
+    <div class="route-card">
+      <span class="route-number">01</span>
+      <div>
+        <strong>Tu catálogo</strong>
+        <p>Abre <code>/nombre-del-catalogo</code> para ver los productos disponibles.</p>
+      </div>
+      <span class="route-arrow">↗</span>
+    </div>
+    <div class="route-card">
+      <span class="route-number">02</span>
+      <div>
+        <strong>Un producto</strong>
+        <p>Los detalles viven en <code>/nombre-del-catalogo/producto</code>.</p>
+      </div>
+      <span class="route-arrow">↗</span>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <span>© {{ currentYear }} Cataloga</span>
+    <span>Un escaparate para tus mejores hallazgos.</span>
+  </footer>
+</main>
