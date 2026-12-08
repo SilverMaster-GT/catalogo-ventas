@@ -32,9 +32,11 @@ Si todavía no se ha configurado Firebase, la aplicación explica cómo hacerlo 
 
 ## Cargar un catálogo de ejemplo
 
-El ejemplo completo está en [`examples/catalogo-demo.json`](./examples/catalogo-demo.json). Crea los documentos desde Firebase Console → Firestore Database → **Iniciar colección**. Usa el ID `cafe-de-barrio` para la colección `catalogs`, copia los campos de `catalog` y crea los documentos indicados dentro de su subcolección `products`. En cada producto, conserva su ID (`cafe-de-origen`, `mezcla-de-la-casa`, `prensa-francesa` o `taza-ceramica`) y sus tipos: texto como **string**, precio como **number**, y `available` como **boolean**.
+En el primer arranque en el navegador, la aplicación crea el catálogo y sus productos desde [`examples/catalogo-demo.json`](./examples/catalogo-demo.json), solo si `catalogs/cafe-de-barrio` todavía no existe. No reemplaza documentos existentes. El servidor de renderizado no ejecuta la carga.
 
-El JSON es una referencia de los documentos y sus rutas; no es un archivo de importación directa de Firebase. Al terminar, las direcciones serán:
+Las reglas de producción de este repositorio bloquean escrituras. Para permitir la carga inicial, despliega temporalmente reglas que permitan leer y crear únicamente los documentos del ejemplo. Cuando termine el primer arranque, vuelve a desplegar las reglas de producción de [`firestore.rules`](./firestore.rules), que bloquean todas las escrituras. No habilites escrituras públicas generales ni incluyas credenciales de administrador en Angular. Si la carga falla, revisa la consola del navegador y las reglas desplegadas.
+
+El JSON describe las rutas y los campos de Firestore; no es un archivo de importación directa. Después de la carga, las direcciones serán:
 
 - Catálogo: `https://<sitio>.web.app/cafe-de-barrio`
 - Producto: `https://<sitio>.web.app/cafe-de-barrio/cafe-de-origen`
