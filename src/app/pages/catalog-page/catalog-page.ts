@@ -8,6 +8,7 @@ import { catchError, distinctUntilChanged, from, map, of, switchMap } from 'rxjs
 import { CatalogDataService } from '../../data/catalog-data.service';
 import { isFirebaseConfigured } from '../../environments/environment';
 import { Catalog, Product } from '../../models/catalog';
+import { ThemeBackground } from '../../shared/theme-background.component';
 
 interface CatalogPageState {
   catalog: Catalog | null;
@@ -17,7 +18,7 @@ interface CatalogPageState {
 
 @Component({
   selector: 'app-catalog-page',
-  imports: [CommonModule, RouterLink, MatButtonModule, MatChipsModule],
+  imports: [CommonModule, RouterLink, MatButtonModule, MatChipsModule, ThemeBackground],
   templateUrl: './catalog-page.html',
   styleUrl: './catalog-page.css',
 })

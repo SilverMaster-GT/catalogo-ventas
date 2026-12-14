@@ -17,6 +17,7 @@ import { CatalogDataService } from '../../data/catalog-data.service';
 import { OrderDataService, SubmitOrderInput } from '../../data/order-data.service';
 import { isFirebaseConfigured } from '../../environments/environment';
 import { Catalog, Product } from '../../models/catalog';
+import { ThemeBackground } from '../../shared/theme-background.component';
 
 function normalizeGuatemalaPhone(value: string): string | null {
   const normalized = value.replace(/[\s()-]/g, '');
@@ -76,7 +77,14 @@ interface ProductPageState {
 
 @Component({
   selector: 'app-product-page',
-  imports: [CommonModule, RouterLink, MatButtonModule, MatChipsModule, ReactiveFormsModule],
+  imports: [
+    CommonModule,
+    RouterLink,
+    MatButtonModule,
+    MatChipsModule,
+    ReactiveFormsModule,
+    ThemeBackground,
+  ],
   templateUrl: './product-page.html',
   styleUrl: './product-page.css',
 })

@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { Firestore, collection, getDoc, getDocs, doc } from '@angular/fire/firestore';
-import { Catalog, Product } from '../models/catalog';
+import { Catalog, Product, normalizeCatalogTemplate } from '../models/catalog';
 
 @Injectable({ providedIn: 'root' })
 export class CatalogDataService {
@@ -21,6 +21,7 @@ export class CatalogDataService {
       id: snapshot.id,
       name: this.stringValue(data['name'], snapshot.id),
       slogan: this.stringValue(data['slogan']),
+      template: normalizeCatalogTemplate(data['template']),
       description: this.stringValue(data['description']),
       coverImageUrl: this.stringValue(data['coverImageUrl']),
     };

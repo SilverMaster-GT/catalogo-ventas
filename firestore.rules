@@ -10,6 +10,20 @@ service cloud.firestore {
       return /databases/$(database)/documents/catalogs/$(catalogId)/products/$(productId);
     }
 
+    function canManageOrders(catalogId) {
+      let path = catalogPath(catalogId);
+      return request.auth != null &&
+        request.auth.token.email_verified == true &&
+        exists(path) &&
+        (
+          get(path).data.ownerUid == request.auth.uid ||
+          (
+            get(path).data.coOwnerUids is list &&
+            request.auth.uid in get(path).data.coOwnerUids
+          )
+        );
+    }
+
     function isPublishedCatalog(catalogId) {
       let path = catalogPath(catalogId);
       return exists(path) && get(path).data.published == true;
@@ -21,10 +35,25 @@ service cloud.firestore {
 
     function isDemoCatalogData() {
       let data = request.resource.data;
-      return data.keys().hasAll(['name', 'slogan', 'description', 'coverImageUrl', 'published']) &&
-        data.keys().hasOnly(['name', 'slogan', 'description', 'coverImageUrl', 'published']) &&
+      return data.keys().hasAll([
+          'name',
+          'slogan',
+          'template',
+          'description',
+          'coverImageUrl',
+          'published'
+        ]) &&
+        data.keys().hasOnly([
+          'name',
+          'slogan',
+          'template',
+          'description',
+          'coverImageUrl',
+          'published'
+        ]) &&
         data.name == 'Café de Barrio' &&
         data.slogan == 'Café de especialidad para compartir buenos momentos.' &&
+        data.template == 'alimentos' &&
         data.description == 'Café de especialidad y piezas para disfrutar tu ritual de cada día.' &&
         data.coverImageUrl == 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=1200&q=85' &&
         data.published == true;
@@ -217,6 +246,118 @@ service cloud.firestore {
         orderAfter.data.productId is string;
     }
 
+    function validOrderTracking() {
+      let updated = request.resource.data;
+      let changed = updated.diff(resource.data).affectedKeys();
+      return resource.data.status in ['pending_crm_follow_up', 'confirmed'] &&
+        changed.hasOnly([
+          'contacted',
+          'contactedAt',
+          'shippingStatus',
+          'trackingNumber',
+          'notes',
+          'updatedAt'
+        ]) &&
+        updated.contacted is bool &&
+        (
+          updated.contacted
+            ? updated.contactedAt is timestamp
+            : updated.contactedAt == null
+        ) &&
+        updated.shippingStatus in ['not_started', 'preparing', 'shipped', 'delivered'] &&
+        updated.trackingNumber is string &&
+        updated.trackingNumber.size() <= 120 &&
+        updated.notes is string &&
+        updated.notes.size() <= 1000 &&
+        updated.updatedAt == request.time;
+    }
+
+    function validOrderConfirmation() {
+      let updated = request.resource.data;
+      let changed = updated.diff(resource.data).affectedKeys();
+      return resource.data.status == 'pending_crm_follow_up' &&
+        updated.status == 'confirmed' &&
+        updated.confirmedAt == request.time &&
+        updated.updatedAt == request.time &&
+        changed.hasOnly(['status', 'confirmedAt', 'updatedAt']);
+    }
+
+    function validProductReturn(catalogId, productId) {
+      let orderId = request.resource.data.lastOrderId;
+      let orderPath = /databases/$(database)/documents/orders/$(orderId);
+      let orderBefore = get(orderPath);
+      let orderAfter = getAfter(orderPath);
+      let productBefore = resource.data;
+      let productAfter = request.resource.data;
+      let saleType = productBefore.saleType;
+      return orderId is string &&
+        exists(orderPath) &&
+        existsAfter(orderPath) &&
+        orderBefore.data.status == 'pending_crm_follow_up' &&
+        orderAfter.data.status == 'cancelled' &&
+        orderAfter.data.stockRestored == true &&
+        orderBefore.data.catalogId == catalogId &&
+        orderBefore.data.productId == productId &&
+        orderBefore.data.product.saleType == saleType &&
+        saleType in ['stock', 'unique'] &&
+        productBefore.stockQuantity is int &&
+        productAfter.stockQuantity is int &&
+        productAfter.available == true &&
+        productAfter.lastOrderId == orderId &&
+        productAfter.diff(productBefore).affectedKeys().hasOnly([
+          'stockQuantity',
+          'available',
+          'lastOrderId'
+        ]) &&
+        (
+          saleType == 'unique'
+            ? productBefore.stockQuantity == 0 &&
+              productBefore.lastOrderId == orderId &&
+              productAfter.stockQuantity == 1
+            : productAfter.stockQuantity == productBefore.stockQuantity + 1
+        );
+    }
+
+    function validOrderCancellation(orderId) {
+      let order = resource.data;
+      let updated = request.resource.data;
+      let changed = updated.diff(order).affectedKeys();
+      let catalogId = order.catalogId;
+      let productId = order.productId;
+      let path = productPath(catalogId, productId);
+      let productBefore = get(path).data;
+      let productAfter = getAfter(path).data;
+      let saleType = productBefore.saleType;
+      return order.status == 'pending_crm_follow_up' &&
+        updated.status == 'cancelled' &&
+        updated.stockRestored == true &&
+        updated.cancelledAt == request.time &&
+        updated.updatedAt == request.time &&
+        changed.hasOnly(['status', 'stockRestored', 'cancelledAt', 'updatedAt']) &&
+        catalogId is string &&
+        productId is string &&
+        exists(path) &&
+        existsAfter(path) &&
+        order.product.saleType == saleType &&
+        saleType in ['stock', 'unique'] &&
+        productBefore.stockQuantity is int &&
+        productAfter.stockQuantity is int &&
+        productAfter.available == true &&
+        productAfter.lastOrderId == orderId &&
+        productAfter.diff(productBefore).affectedKeys().hasOnly([
+          'stockQuantity',
+          'available',
+          'lastOrderId'
+        ]) &&
+        (
+          saleType == 'unique'
+            ? productBefore.stockQuantity == 0 &&
+              productBefore.lastOrderId == orderId &&
+              productAfter.stockQuantity == 1
+            : productAfter.stockQuantity == productBefore.stockQuantity + 1
+        );
+    }
+
     match /catalogs/{catalogId} {
       allow get: if isPublishedCatalog(catalogId) || isMissingDemoCatalog(catalogId);
       allow list: if false;
@@ -227,14 +368,24 @@ service cloud.firestore {
         allow get: if isPublishedCatalog(catalogId) || isMissingDemoCatalog(catalogId);
         allow list: if isPublishedCatalog(catalogId);
         allow create: if isMissingDemoCatalog(catalogId) && isDemoProductData(productId);
-        allow update: if validProductReservation(catalogId, productId);
+        allow update: if validProductReservation(catalogId, productId) ||
+          validProductReturn(catalogId, productId);
         allow delete: if false;
       }
     }
 
     match /orders/{orderId} {
       allow create: if validOrderCreate(orderId);
-      allow get, list, update, delete: if false;
+      allow get, list: if resource.data.catalogId is string &&
+        canManageOrders(resource.data.catalogId);
+      allow update: if resource.data.catalogId is string &&
+        canManageOrders(resource.data.catalogId) &&
+        (
+          validOrderTracking() ||
+          validOrderConfirmation() ||
+          validOrderCancellation(orderId)
+        );
+      allow delete: if false;
     }
 
     match /orderReceipts/{orderId} {

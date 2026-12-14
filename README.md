@@ -53,21 +53,21 @@ El formulario solicita nombre de quien recibe, dos teléfonos de Guatemala (8 d�
 firebase deploy --only firestore:rules
 ```
 
-Las reglas verifican que el pedido corresponda al catálogo/producto publicado, que el precio y tipo de venta coincidan con Firestore y que la creación del pedido vaya acompañada de la reserva correcta. `orderReceipts` solo expone el identificador aleatorio del pedido, sin datos personales, para reconocer reintentos sin duplicarlos; la colección `orders` sigue siendo privada. Para `saleType: "unique"`, el stock queda en `0`; para otros tipos, se descuenta una unidad. Al llegar a cero, `available` pasa a `false` y la ficha permanece visible como **VENDIDO** (único) o **AGOTADO** (stock).
+Las reglas verifican que el pedido corresponda al catálogo/producto publicado, que el precio y tipo de venta coincidan con Firestore y que la creación del pedido vaya acompañada de la reserva correcta. `orderReceipts` solo expone el identificador aleatorio del pedido, sin datos personales, para reconocer reintentos sin duplicarlos. La colección `orders` solo puede consultarse desde el CRM con correo verificado por el propietario o co-propietarios del catálogo; que un catálogo sea general no concede acceso a los datos personales del pedido. Para `saleType: "unique"`, el stock queda en `0`; para otros tipos, se descuenta una unidad. Al llegar a cero, `available` pasa a `false` y la ficha permanece visible como **VENDIDO** (único) o **AGOTADO** (stock).
 
-La reserva ocurre al registrar el pedido. Si se cancela, el negocio debe revisar el registro y reponer `stockQuantity`/`available` manualmente. Las reglas impiden que los clientes lean o escriban directamente los documentos de `orders`.
+El CRM permite registrar contacto, estado de envío, número de guía y notas internas. Solo un pedido pendiente puede confirmarse o cancelarse. Si la venta no se confirma, el CRM cancela el pedido y restaura una unidad en la misma transacción; las reglas verifican que ambos cambios sean atómicos y evitan una devolución duplicada. Para piezas únicas también comprueban que la reserva siga correspondiendo a ese pedido.
 
 El formulario acepta pedidos de cualquier visitante, sin inicio de sesión ni CAPTCHA. Las reglas protegen el precio y la consistencia del inventario, pero no pueden verificar la intención de compra: una persona puede enviar pedidos falsos válidos y agotar existencias o consumir la cuota gratuita de Firestore. Para reducir ese riesgo hace falta autenticación/verificación adicional o un backend confiable; Firebase Functions requiere el plan Blaze.
 
 ## Reglas de Firestore para producción
 
-Las reglas de [`firestore.rules`](./firestore.rules) permiten leer únicamente catálogos publicados y sus productos, crear solo los documentos exactos del catálogo demo, y registrar pedidos mediante una reserva de inventario atómica. También permiten mostrar productos agotados o vendidos, pero rechazan la lectura pública de pedidos y el listado de la colección raíz. Despliégalas al proyecto seleccionado:
+Las reglas de [`firestore.rules`](./firestore.rules) permiten leer catálogos publicados y sus productos, registrar pedidos mediante una reserva de inventario atómica y limitar la lectura de `orders` al propietario/co-propietarios verificados del catálogo. También permiten mostrar productos agotados o vendidos y rechazan el listado público de la colección raíz. Despliégalas al proyecto seleccionado:
 
 ```bash
 firebase deploy --only firestore:rules
 ```
 
-Administra el contenido de catálogos desde Firebase Console o desde un servidor confiable con Firebase Admin SDK; nunca pongas credenciales de administrador en Angular. El CRM debe consultar los pedidos desde un entorno confiable con permisos administrativos. Todo campo almacenado en los documentos públicos de catálogo/producto puede ser leído por visitantes, así que no guardes ahí información privada.
+El envío de pedidos sigue aceptando visitantes sin inicio de sesión; la lectura de los datos personales queda restringida en Firestore. Todo campo almacenado en los documentos públicos de catálogo/producto puede ser leído por visitantes, así que no guardes ahí información privada.
 
 ## Estructura de Firestore
 
@@ -77,6 +77,7 @@ Usa el slug como ID del documento. Los slugs también forman parte de las rutas:
 catalogs/{catalogSlug}
   name: string                 requerido
   slogan: string               opcional; se muestra sobre la imagen del catálogo
+  template: string             opcional; por defecto "base"
   description: string          opcional
   coverImageUrl: string        opcional; imagen de portada del catálogo
   published: boolean           requerido; true publica el catálogo
@@ -95,13 +96,26 @@ catalogs/{catalogSlug}/products/{productSlug}
 orders/{requestId}
   catalogId, productId         identifican el catálogo y producto
   product                      nombre, precio GTQ y modalidad al reservar
-  customer                     nombre, dos teléfonos y dirección; solo CRM confiable
-  status                       "pending_crm_follow_up"
+  customer                     nombre, dos teléfonos y dirección; solo propietario/co-propietarios
+  status                       "pending_crm_follow_up", "confirmed" o "cancelled"
   createdAt                    timestamp de Firestore
+  contacted, contactedAt       marca y fecha de contacto (opcionales)
+  shippingStatus               not_started, preparing, shipped o delivered
+  trackingNumber, notes        guía y notas internas
+  stockRestored                true si la cancelación devolvió el inventario
 
 orderReceipts/{requestId}
   orderId                      comprobante mínimo para reconocer reintentos
 ```
+
+`template` acepta `base` (Verde bosque, predeterminado) o una de estas diez variantes:
+`alimentos` (Tomate cítrico), `ropa` (Ciruela textil), `bebidas` (Turquesa fresca),
+`hogar` (Terracota cálida), `belleza` (Rosa botánico), `tecnologia` (Azul digital),
+`deportes` (Cobalto activo), `juguetes` (Violeta lúdico), `plantas` (Jardín vivo) y
+`joyeria` (Oro elegante). Si Firestore contiene un valor desconocido, se usa `base`.
+La plantilla afecta el catálogo y su detalle de producto; el fondo de trama en canvas toma los
+colores primario y de acento de esa misma variante, e intercala un motivo lineal discreto propio de
+la categoría.
 
 Ejemplo: el catálogo `verano` se crea en `catalogs/verano`; su producto `bolsa-lino` se crea en `catalogs/verano/products/bolsa-lino`. Los productos con `available` distinto de `true` siguen visibles con su estado y no aceptan pedidos. Si el catálogo no tiene documentos de productos, se presenta el estado **VACÍO**.
 

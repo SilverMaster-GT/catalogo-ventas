@@ -127,7 +127,7 @@
   overflow: hidden;
   place-items: center;
   border-radius: 14px;
-  background: #e4e6d9;
+  background: var(--catalog-image-bg);
 }
 
 .hero-art img {
@@ -141,14 +141,14 @@
   width: 120px;
   height: 152px;
   border-radius: 70px 70px 9px 9px;
-  background: #c9d0bc;
+  background: var(--catalog-soft);
   transform: rotate(20deg) translate(29px, 22px);
 }
 
 .shape-small {
   width: 77px;
   height: 100px;
-  background: #f0cba5;
+  background: var(--orange);
   transform: rotate(-22deg) translate(-70px, -15px);
 }
 
@@ -156,7 +156,7 @@
   position: absolute;
   top: 28px;
   right: 35px;
-  color: #769175;
+  color: var(--green);
   font-size: 39px;
 }
 
@@ -165,10 +165,10 @@
   right: 0;
   bottom: 12px;
   left: 0;
-  color: #566a52;
+  color: var(--green-dark);
   font-size: 8px;
   text-align: center;
-  background-color: white;
+  background-color: var(--catalog-surface);
 }
 
 .products-section {
@@ -206,7 +206,7 @@
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #fbfbf8;
+  background: var(--catalog-surface);
   transition:
     box-shadow 0.2s ease,
     transform 0.2s ease;
@@ -227,7 +227,7 @@
   height: 238px;
   overflow: hidden;
   place-items: center;
-  background: #e6e8df;
+  background: var(--catalog-image-bg);
   text-decoration: none;
 }
 
@@ -254,8 +254,8 @@
 .availability-chip {
   min-height: 25px;
   border: 0;
-  background: #e5f1e8;
-  color: #245c43;
+  background: var(--catalog-soft);
+  color: var(--green-dark);
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.8px;
@@ -299,7 +299,7 @@
   width: 98px;
   height: 115px;
   border-radius: 50% 50% 42% 42%;
-  background: linear-gradient(140deg, #f7f2e7, #b9a489);
+  background: linear-gradient(140deg, var(--catalog-surface), var(--catalog-image-bg));
   box-shadow: 0 13px 22px #24372d25;
 }
 
@@ -309,7 +309,7 @@
   width: 140px;
   height: 12px;
   border-radius: 50%;
-  background: #84927a;
+  background: var(--green);
 }
 
 .product-info {
@@ -353,7 +353,7 @@
 }
 
 .product-action {
-  --mat-sys-primary: #245c43;
+  --mat-sys-primary: var(--green);
   min-height: 36px;
   padding: 0 12px;
   font-size: 11px;
@@ -374,7 +374,7 @@
   margin-top: 7px;
   border: 1px dashed #dfe3d9;
   border-radius: 13px;
-  background: #fbfbf8;
+  background: var(--catalog-surface);
 }
 
 .empty-icon {
@@ -389,9 +389,9 @@
   bottom: 3px;
   width: 11px;
   height: 22px;
-  border: 1px solid #9cad91;
+  border: 1px solid var(--green);
   border-radius: 9px 9px 4px 4px;
-  background: #e2e8db;
+  background: var(--catalog-soft);
 }
 
 .empty-icon span:nth-child(1) {

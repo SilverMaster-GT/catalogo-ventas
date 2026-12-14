@@ -14,6 +14,9 @@ const {
   runTransaction,
   serverTimestamp,
   setDoc,
+  updateDoc,
+  where,
+  query,
 } = require('firebase/firestore');
 const demoCatalog = require('../examples/catalogo-demo.json');
 
@@ -25,7 +28,9 @@ let testEnvironment;
 before(async () => {
   testEnvironment = await initializeTestEnvironment({
     projectId,
-    firestore: { rules: readFileSync('firestore.rules', 'utf8') },
+    firestore: {
+      rules: readFileSync(process.env.FIRESTORE_RULES_PATH || 'firestore.rules', 'utf8'),
+    },
   });
 });
 
@@ -37,12 +42,15 @@ beforeEach(async () => {
   await testEnvironment.clearFirestore();
 });
 
-async function seedProduct(saleType = 'stock', stockQuantity = 2) {
+async function seedProduct(saleType = 'stock', stockQuantity = 2, isGeneral = false) {
   await testEnvironment.withSecurityRulesDisabled(async (context) => {
     const firestore = context.firestore();
     await setDoc(doc(firestore, 'catalogs', catalogId), {
       name: 'Catálogo de prueba',
       published: true,
+      ownerUid: 'seller-owner',
+      coOwnerUids: ['seller-co-owner'],
+      isGeneral,
     });
     await setDoc(doc(firestore, 'catalogs', catalogId, 'products', productId), {
       name: 'Producto de prueba',
@@ -52,6 +60,22 @@ async function seedProduct(saleType = 'stock', stockQuantity = 2) {
       stockQuantity,
       available: true,
     });
+  });
+}
+
+async function seedPendingOrder(orderId, saleType = 'stock') {
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    const firestore = context.firestore();
+    const remaining = saleType === 'unique' ? 0 : 1;
+    await updateDoc(doc(firestore, 'catalogs', catalogId, 'products', productId), {
+      saleType,
+      stockQuantity: remaining,
+      available: remaining > 0,
+      lastOrderId: orderId,
+    });
+    await setDoc(doc(firestore, 'orders', orderId), orderData({
+      createdAt: new Date('2025-01-01T00:00:00Z'),
+    }, saleType));
   });
 }
 
@@ -155,6 +179,170 @@ test('rejects mismatched prices and product updates without a corresponding orde
         available: true,
         lastOrderId: 'd74b9d1c-9a58-48ac-9fe5-7bced85e79e5',
       });
+    }),
+  );
+});
+
+test('allows only catalog owners and co-owners to read private orders', async () => {
+  await seedProduct('stock', 2, true);
+  const orderId = 'd74b9d1c-9a58-48ac-9fe5-7bced85e79e7';
+  await seedPendingOrder(orderId);
+
+  const ownerDb = testEnvironment.authenticatedContext('seller-owner', {
+    email_verified: true,
+  }).firestore();
+  const coOwnerDb = testEnvironment.authenticatedContext('seller-co-owner', {
+    email_verified: true,
+  }).firestore();
+  const generalEditorDb = testEnvironment.authenticatedContext('general-editor', {
+    email_verified: true,
+  }).firestore();
+  const ordersQuery = (db) =>
+    getDocs(query(collection(db, 'orders'), where('catalogId', '==', catalogId)));
+
+  await assertSucceeds(getDoc(doc(ownerDb, 'orders', orderId)));
+  await assertSucceeds(ordersQuery(ownerDb));
+  await assertSucceeds(ordersQuery(coOwnerDb));
+  await assertFails(getDoc(doc(generalEditorDb, 'orders', orderId)));
+  await assertFails(ordersQuery(generalEditorDb));
+});
+
+test('allows owner order tracking and atomically restores stock once', async () => {
+  await seedProduct();
+  const orderId = 'd74b9d1c-9a58-48ac-9fe5-7bced85e79e8';
+  await seedPendingOrder(orderId);
+  const db = testEnvironment.authenticatedContext('seller-owner', {
+    email_verified: true,
+  }).firestore();
+  const orderRef = doc(db, 'orders', orderId);
+  const productRef = doc(db, 'catalogs', catalogId, 'products', productId);
+
+  await assertSucceeds(
+    updateDoc(orderRef, {
+      contacted: true,
+      contactedAt: serverTimestamp(),
+      shippingStatus: 'preparing',
+      trackingNumber: 'GUIA-123',
+      notes: 'Confirmar horario de entrega',
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await assertSucceeds(
+    runTransaction(db, async (transaction) => {
+      const [order, product] = await Promise.all([
+        transaction.get(orderRef),
+        transaction.get(productRef),
+      ]);
+      const quantity = product.data().stockQuantity + 1;
+      transaction.update(productRef, {
+        stockQuantity: quantity,
+        available: true,
+        lastOrderId: orderId,
+      });
+      transaction.update(orderRef, {
+        status: 'cancelled',
+        stockRestored: true,
+        cancelledAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      assert.equal(order.data().status, 'pending_crm_follow_up');
+    }),
+  );
+
+  await assertFails(
+    runTransaction(db, async (transaction) => {
+      const [order, product] = await Promise.all([
+        transaction.get(orderRef),
+        transaction.get(productRef),
+      ]);
+      transaction.update(productRef, {
+        stockQuantity: product.data().stockQuantity + 1,
+        available: true,
+        lastOrderId: orderId,
+      });
+      transaction.update(orderRef, {
+        status: 'cancelled',
+        stockRestored: true,
+        cancelledAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }),
+  );
+
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    const firestore = context.firestore();
+    assert.equal(
+      (await getDoc(doc(firestore, 'catalogs', catalogId, 'products', productId))).data()
+        .stockQuantity,
+      2,
+    );
+    assert.equal((await getDoc(doc(firestore, 'orders', orderId))).data().stockRestored, true);
+  });
+});
+
+test('restores a unique product only when its reservation is still current', async () => {
+  await seedProduct('unique', 1);
+  const orderId = 'd74b9d1c-9a58-48ac-9fe5-7bced85e79e9';
+  await seedPendingOrder(orderId, 'unique');
+  const db = testEnvironment.authenticatedContext('seller-owner', {
+    email_verified: true,
+  }).firestore();
+  const orderRef = doc(db, 'orders', orderId);
+  const productRef = doc(db, 'catalogs', catalogId, 'products', productId);
+
+  await assertSucceeds(
+    runTransaction(db, async (transaction) => {
+      await Promise.all([transaction.get(orderRef), transaction.get(productRef)]);
+      transaction.update(productRef, {
+        stockQuantity: 1,
+        available: true,
+        lastOrderId: orderId,
+      });
+      transaction.update(orderRef, {
+        status: 'cancelled',
+        stockRestored: true,
+        cancelledAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }),
+  );
+});
+
+test('allows owners to confirm pending orders and prevents later stock returns', async () => {
+  await seedProduct();
+  const orderId = 'd74b9d1c-9a58-48ac-9fe5-7bced85e79ea';
+  await seedPendingOrder(orderId);
+  const db = testEnvironment.authenticatedContext('seller-owner', {
+    email_verified: true,
+  }).firestore();
+  const orderRef = doc(db, 'orders', orderId);
+  const productRef = doc(db, 'catalogs', catalogId, 'products', productId);
+
+  await assertSucceeds(
+    updateDoc(orderRef, {
+      status: 'confirmed',
+      confirmedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await assertFails(
+    runTransaction(db, async (transaction) => {
+      const [order, product] = await Promise.all([
+        transaction.get(orderRef),
+        transaction.get(productRef),
+      ]);
+      transaction.update(productRef, {
+        stockQuantity: product.data().stockQuantity + 1,
+        available: true,
+        lastOrderId: orderId,
+      });
+      transaction.update(orderRef, {
+        status: 'cancelled',
+        stockRestored: true,
+        cancelledAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      assert.equal(order.data().status, 'confirmed');
     }),
   );
 });

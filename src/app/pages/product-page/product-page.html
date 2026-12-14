@@ -1,4 +1,5 @@
-<main class="product-page">
+<main class="product-page" [attr.data-template]="catalog()?.template ?? 'base'">
+  <app-theme-background [template]="catalog()?.template ?? 'base'" />
   <header class="topbar">
     <a class="brand" routerLink="/" aria-label="Volver al inicio">
       <span class="brand-mark">C</span>

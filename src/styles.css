@@ -9,6 +9,11 @@
   --green: #245c43;
   --green-dark: #193f2e;
   --orange: #e4955f;
+  --catalog-surface: #fbfbf8;
+  --catalog-image-bg: #e6e8df;
+  --catalog-soft: #e5f1e8;
+  --catalog-outline: #245c4320;
+  --canvas-bg: #f7f6f2;
   font-family: 'DM Sans', sans-serif;
   background: var(--page);
   color: var(--ink);
@@ -23,6 +28,138 @@ html {
   --mat-sys-on-secondary: #1c2822;
   --mat-sys-tertiary: #e4955f;
   --mat-sys-on-tertiary: #1c2822;
+}
+
+[data-template] {
+  --mat-sys-primary: var(--green);
+  --mat-sys-on-primary: #fff;
+  --mat-sys-secondary: var(--orange);
+  --mat-sys-tertiary: var(--orange);
+}
+
+[data-template='alimentos'] {
+  --green: #ae4032;
+  --green-dark: #74291f;
+  --orange: #bb751b;
+  --line: #eddbca;
+  --catalog-surface: #fff9f2;
+  --catalog-image-bg: #f4e3d3;
+  --catalog-soft: #f7e8da;
+  --catalog-outline: #ae403226;
+  --canvas-bg: #fbf6ef;
+}
+
+[data-template='ropa'] {
+  --green: #733b75;
+  --green-dark: #4d2750;
+  --orange: #ab4b70;
+  --line: #ead9ea;
+  --catalog-surface: #fcf7fc;
+  --catalog-image-bg: #eee1ef;
+  --catalog-soft: #f0e2f1;
+  --catalog-outline: #733b7526;
+  --canvas-bg: #faf4fa;
+}
+
+[data-template='bebidas'] {
+  --green: #006e78;
+  --green-dark: #00494f;
+  --orange: #a45e20;
+  --line: #d3e6e8;
+  --catalog-surface: #f3fbfb;
+  --catalog-image-bg: #dcedef;
+  --catalog-soft: #dff3f2;
+  --catalog-outline: #006e7826;
+  --canvas-bg: #f1f8f8;
+}
+
+[data-template='hogar'] {
+  --green: #a64e32;
+  --green-dark: #703422;
+  --orange: #a76b18;
+  --line: #ebddd0;
+  --catalog-surface: #fcf7ef;
+  --catalog-image-bg: #efe1d2;
+  --catalog-soft: #f4e7d8;
+  --catalog-outline: #a64e3226;
+  --canvas-bg: #faf5ec;
+}
+
+[data-template='belleza'] {
+  --green: #a33b65;
+  --green-dark: #722544;
+  --orange: #9b526f;
+  --line: #f0d9e2;
+  --catalog-surface: #fff7fa;
+  --catalog-image-bg: #f4e1e9;
+  --catalog-soft: #f7e5ec;
+  --catalog-outline: #a33b6526;
+  --canvas-bg: #fff5f8;
+}
+
+[data-template='tecnologia'] {
+  --green: #354fa7;
+  --green-dark: #27386f;
+  --orange: #11758b;
+  --line: #d9e0f0;
+  --catalog-surface: #f6f8ff;
+  --catalog-image-bg: #e3e9f8;
+  --catalog-soft: #e4e9f8;
+  --catalog-outline: #354fa726;
+  --canvas-bg: #f4f6fd;
+}
+
+[data-template='deportes'] {
+  --green: #1d5e9f;
+  --green-dark: #173f68;
+  --orange: #b94f18;
+  --line: #d8e5ee;
+  --catalog-surface: #f3f8fc;
+  --catalog-image-bg: #e2edf5;
+  --catalog-soft: #e3edf6;
+  --catalog-outline: #1d5e9f26;
+  --canvas-bg: #f2f7fb;
+}
+
+[data-template='juguetes'] {
+  --green: #7136a0;
+  --green-dark: #4d2171;
+  --orange: #bd405b;
+  --line: #e8d9f1;
+  --catalog-surface: #fcf7ff;
+  --catalog-image-bg: #efe3f8;
+  --catalog-soft: #f0e3f6;
+  --catalog-outline: #7136a026;
+  --canvas-bg: #faf4ff;
+}
+
+[data-template='plantas'] {
+  --green: #35723d;
+  --green-dark: #24532c;
+  --orange: #708323;
+  --line: #dce8d4;
+  --catalog-surface: #f5faf1;
+  --catalog-image-bg: #e4efdd;
+  --catalog-soft: #e6f0dc;
+  --catalog-outline: #35723d26;
+  --canvas-bg: #f3f8f0;
+}
+
+[data-template='joyeria'] {
+  --green: #725217;
+  --green-dark: #4d390e;
+  --orange: #9a6b0f;
+  --line: #ebe1c4;
+  --catalog-surface: #fffaf0;
+  --catalog-image-bg: #f1e8cf;
+  --catalog-soft: #f5edda;
+  --catalog-outline: #72521726;
+  --canvas-bg: #fcf8ed;
+}
+
+.storefront,
+.product-page {
+  isolation: isolate;
 }
 
 * {
