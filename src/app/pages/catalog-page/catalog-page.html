@@ -36,8 +36,8 @@
         </p>
         <div class="collection-count">
           <span class="count-dot"></span>
-          {{ products().length }}
-          {{ products().length === 1 ? 'producto disponible' : 'productos disponibles' }}
+          {{ availableProductCount() }}
+          {{ availableProductCount() === 1 ? 'producto disponible' : 'productos disponibles' }}
         </div>
       </div>
       <div class="hero-art" aria-hidden="true">
@@ -48,7 +48,9 @@
           <div class="hero-shape shape-small"></div>
           <span class="hero-flower">✳</span>
         }
-        <span class="hero-art-caption">CURADO CON CARIÑO</span>
+        @if (catalog()?.slogan) {
+          <span class="hero-art-caption">{{ catalog()?.slogan }}</span>
+        }
       </div>
     </section>
 
@@ -56,7 +58,7 @@
       <div class="section-heading">
         <div>
           <span class="eyebrow">LA SELECCIÓN</span>
-          <h2 class="serif">Productos disponibles</h2>
+          <h2 class="serif">Productos del catálogo</h2>
         </div>
         @if (products().length > 0) {
           <span class="result-count">{{ products().length }} artículos</span>
@@ -75,29 +77,58 @@
         </div>
       } @else {
         <div class="product-grid">
-          @for (product of products(); track product.id) {
+          @for (product of products(); track product.id; let index = $index) {
             <article class="product-item">
-              <a
-                class="product-image"
-                [routerLink]="['/', catalog()?.id, product.id]"
-                [attr.aria-label]="'Ver ' + product.name"
-              >
-                @if (product.imageUrl) {
-                  <img [src]="product.imageUrl" [alt]="product.name" loading="lazy" />
-                } @else {
-                  <div class="product-placeholder" aria-hidden="true">
-                    <span class="placeholder-disc"></span>
-                    <span class="placeholder-base"></span>
-                  </div>
-                }
+              <div class="product-visual">
+                <a
+                  class="product-image"
+                  [routerLink]="['/', catalog()?.id, product.id]"
+                  [attr.aria-label]="'Ver ' + product.name"
+                >
+                  @if (product.imageUrl && !failedProductImageIds().has(product.id)) {
+                    @if (!loadedProductImageIds().has(product.id)) {
+                      <div class="product-placeholder" aria-hidden="true">
+                        <span class="placeholder-disc"></span>
+                        <span class="placeholder-base"></span>
+                      </div>
+                    }
+                    <img
+                      [src]="product.imageUrl"
+                      [alt]="product.name"
+                      [attr.loading]="index < 3 ? 'eager' : 'lazy'"
+                      (load)="onProductImageLoad(product.id)"
+                      (error)="onProductImageError(product.id)"
+                    />
+                  } @else {
+                    <div class="product-placeholder" aria-hidden="true">
+                      <span class="placeholder-disc"></span>
+                      <span class="placeholder-base"></span>
+                    </div>
+                  }
+                  <span class="image-arrow" aria-hidden="true">↗</span>
+                </a>
                 <mat-chip-set
                   class="availability-chip-set"
                   aria-label="Disponibilidad del producto"
                 >
-                  <mat-chip class="availability-chip">DISPONIBLE</mat-chip>
+                  <mat-chip
+                    class="availability-chip"
+                    [class.sold-chip]="product.inventoryStatus === 'sold'"
+                    [class.out-of-stock-chip]="product.inventoryStatus === 'out_of_stock'"
+                    [class.unavailable-chip]="product.inventoryStatus === 'unavailable'"
+                  >
+                    {{
+                      product.inventoryStatus === 'sold'
+                        ? 'VENDIDO'
+                        : product.inventoryStatus === 'out_of_stock'
+                          ? 'AGOTADO'
+                          : product.inventoryStatus === 'unavailable'
+                            ? 'NO DISPONIBLE'
+                            : 'DISPONIBLE'
+                    }}
+                  </mat-chip>
                 </mat-chip-set>
-                <span class="image-arrow" aria-hidden="true">↗</span>
-              </a>
+              </div>
               <div class="product-info">
                 <div>
                   <h3>{{ product.name }}</h3>
@@ -105,14 +136,14 @@
                 </div>
                 <div class="product-bottom">
                   <span class="price">{{
-                    product.price | currency: product.currency : 'symbol' : '1.2-2' : 'es-MX'
+                    product.price | currency: product.currency : 'symbol' : '1.2-2' : 'es-GT'
                   }}</span>
                   <a
                     matButton="filled"
                     class="product-action"
                     [routerLink]="['/', catalog()?.id, product.id]"
                   >
-                    Ver producto
+                    {{ product.available ? 'Registrar pedido' : 'Ver producto' }}
                   </a>
                 </div>
               </div>

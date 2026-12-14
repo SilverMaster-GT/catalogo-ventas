@@ -8,7 +8,7 @@ export class DemoCatalogSeeder {
 
   async seedIfMissing(): Promise<void> {
     const firestore = this.firestore;
-    if (!firestore) {
+    if (!firestore || typeof window === 'undefined') {
       return;
     }
 

@@ -2,6 +2,8 @@
 
 Aplicación de catálogos públicos construida con Angular Material y Firebase Firestore. Angular Material se distribuye bajo licencia MIT. Cada catálogo y cada producto tienen su propia dirección:
 
+La app está configurada para Guatemala: los precios se muestran en quetzales (GTQ), y los teléfonos se normalizan al prefijo `+502`. Los importes MXN/USD existentes se muestran como GTQ sin convertir sus valores numéricos.
+
 - Catálogo: `https://<sitio>.web.app/<catalogo>`
 - Producto: `https://<sitio>.web.app/<catalogo>/<producto>`
 
@@ -22,7 +24,7 @@ Aplicación de catálogos públicos construida con Angular Material y Firebase F
    firebase use --add
    ```
 
-4. Publica las reglas para que solo se puedan leer catálogos y productos disponibles:
+4. Publica las reglas para leer catálogos publicados y todos sus productos (incluidos los agotados, para mostrar su estado):
 
    ```bash
    firebase deploy --only firestore:rules
@@ -32,26 +34,40 @@ Si todavía no se ha configurado Firebase, la aplicación explica cómo hacerlo 
 
 ## Cargar un catálogo de ejemplo
 
-En el primer arranque en el navegador, la aplicación crea el catálogo y sus productos desde [`examples/catalogo-demo.json`](./examples/catalogo-demo.json), solo si `catalogs/cafe-de-barrio` todavía no existe. No reemplaza documentos existentes. El servidor de renderizado no ejecuta la carga.
+En el primer arranque de cada navegador, la aplicación crea el catálogo y sus productos desde [`examples/catalogo-demo.json`](./examples/catalogo-demo.json), solo si `catalogs/cafe-de-barrio` todavía no existe. No reemplaza documentos existentes. El servidor de renderizado no ejecuta la carga.
 
-Las reglas de producción de este repositorio bloquean escrituras. Para permitir la carga inicial, despliega temporalmente reglas que permitan leer y crear únicamente los documentos del ejemplo. Cuando termine el primer arranque, vuelve a desplegar las reglas de producción de [`firestore.rules`](./firestore.rules), que bloquean todas las escrituras. No habilites escrituras públicas generales ni incluyas credenciales de administrador en Angular. Si la carga falla, revisa la consola del navegador y las reglas desplegadas.
+La carga usa una transacción de Firestore desde el navegador. Las reglas solo permiten crear los documentos fijos del ejemplo; no habilites escrituras públicas generales. Si ya existe el catálogo, no reemplaza ni modifica sus documentos.
 
 El JSON describe las rutas y los campos de Firestore; no es un archivo de importación directa. Después de la carga, las direcciones serán:
 
 - Catálogo: `https://<sitio>.web.app/cafe-de-barrio`
 - Producto: `https://<sitio>.web.app/cafe-de-barrio/cafe-de-origen`
 
-Los productos con `available: false` no se publican en la página. Para sacar un catálogo de circulación, cambia `published` a `false`.
+Los productos agotados se muestran con las etiquetas **VENDIDO** o **AGOTADO**. Para sacar un catálogo de circulación, cambia `published` a `false`.
 
-## Reglas de Firestore para producción
+## Registro de pedidos para CRM
 
-Las reglas de [`firestore.rules`](./firestore.rules) permiten leer únicamente catálogos publicados y sus productos disponibles. Rechazan las escrituras y el listado de la colección raíz desde el cliente. El sitio consulta los productos con `available == true`, como exigen las reglas. Despliégalas al proyecto seleccionado:
+El formulario solicita nombre de quien recibe, dos teléfonos de Guatemala (8 dígitos, con o sin `+502`) y dirección de entrega. Los teléfonos se guardan normalizados como `+502########`. El navegador registra el pedido y reserva inventario en una misma transacción de Firestore; no requiere Cloud Functions ni plan Blaze. Despliega las reglas:
 
 ```bash
 firebase deploy --only firestore:rules
 ```
 
-Administra el contenido desde Firebase Console o desde un servidor confiable con Firebase Admin SDK; nunca habilites escrituras públicas ni pongas credenciales de administrador en Angular. Todo campo almacenado en los documentos públicos de catálogo/producto puede ser leído por visitantes, así que no guardes ahí información privada.
+Las reglas verifican que el pedido corresponda al catálogo/producto publicado, que el precio y tipo de venta coincidan con Firestore y que la creación del pedido vaya acompañada de la reserva correcta. `orderReceipts` solo expone el identificador aleatorio del pedido, sin datos personales, para reconocer reintentos sin duplicarlos; la colección `orders` sigue siendo privada. Para `saleType: "unique"`, el stock queda en `0`; para otros tipos, se descuenta una unidad. Al llegar a cero, `available` pasa a `false` y la ficha permanece visible como **VENDIDO** (único) o **AGOTADO** (stock).
+
+La reserva ocurre al registrar el pedido. Si se cancela, el negocio debe revisar el registro y reponer `stockQuantity`/`available` manualmente. Las reglas impiden que los clientes lean o escriban directamente los documentos de `orders`.
+
+El formulario acepta pedidos de cualquier visitante, sin inicio de sesión ni CAPTCHA. Las reglas protegen el precio y la consistencia del inventario, pero no pueden verificar la intención de compra: una persona puede enviar pedidos falsos válidos y agotar existencias o consumir la cuota gratuita de Firestore. Para reducir ese riesgo hace falta autenticación/verificación adicional o un backend confiable; Firebase Functions requiere el plan Blaze.
+
+## Reglas de Firestore para producción
+
+Las reglas de [`firestore.rules`](./firestore.rules) permiten leer únicamente catálogos publicados y sus productos, crear solo los documentos exactos del catálogo demo, y registrar pedidos mediante una reserva de inventario atómica. También permiten mostrar productos agotados o vendidos, pero rechazan la lectura pública de pedidos y el listado de la colección raíz. Despliégalas al proyecto seleccionado:
+
+```bash
+firebase deploy --only firestore:rules
+```
+
+Administra el contenido de catálogos desde Firebase Console o desde un servidor confiable con Firebase Admin SDK; nunca pongas credenciales de administrador en Angular. El CRM debe consultar los pedidos desde un entorno confiable con permisos administrativos. Todo campo almacenado en los documentos públicos de catálogo/producto puede ser leído por visitantes, así que no guardes ahí información privada.
 
 ## Estructura de Firestore
 
@@ -60,20 +76,34 @@ Usa el slug como ID del documento. Los slugs también forman parte de las rutas:
 ```text
 catalogs/{catalogSlug}
   name: string                 requerido
+  slogan: string               opcional; se muestra sobre la imagen del catálogo
   description: string          opcional
-  coverImageUrl: string        opcional
+  coverImageUrl: string        opcional; imagen de portada del catálogo
   published: boolean           requerido; true publica el catálogo
 
 catalogs/{catalogSlug}/products/{productSlug}
   name: string                 requerido
   description: string          opcional
   price: number                requerido
-  currency: string             opcional; por defecto MXN
+  currency: string             GTQ; por defecto GTQ
   imageUrl: string             opcional
   available: boolean           requerido; true permite mostrarlo
+  saleType: string             "unique" o modalidad por stock
+  stockQuantity: number        requerido para pedidos; entero >= 0
+  lastOrderId: string          control interno de la última reserva
+
+orders/{requestId}
+  catalogId, productId         identifican el catálogo y producto
+  product                      nombre, precio GTQ y modalidad al reservar
+  customer                     nombre, dos teléfonos y dirección; solo CRM confiable
+  status                       "pending_crm_follow_up"
+  createdAt                    timestamp de Firestore
+
+orderReceipts/{requestId}
+  orderId                      comprobante mínimo para reconocer reintentos
 ```
 
-Ejemplo: el catálogo `verano` se crea en `catalogs/verano`; su producto `bolsa-lino` se crea en `catalogs/verano/products/bolsa-lino`. Los productos con `available` distinto de `true` no aparecen en la landing. Si no queda ninguno disponible, se presenta el estado **VACÍO**.
+Ejemplo: el catálogo `verano` se crea en `catalogs/verano`; su producto `bolsa-lino` se crea en `catalogs/verano/products/bolsa-lino`. Los productos con `available` distinto de `true` siguen visibles con su estado y no aceptan pedidos. Si el catálogo no tiene documentos de productos, se presenta el estado **VACÍO**.
 
 ## Desarrollo y publicación
 
@@ -95,4 +125,5 @@ firebase deploy --only hosting
 
 ```bash
 pnpm test
+pnpm test:firestore-rules
 ```

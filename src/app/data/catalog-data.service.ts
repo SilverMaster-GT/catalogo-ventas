@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { Firestore, collection, getDoc, getDocs, doc, query, where } from '@angular/fire/firestore';
+import { Firestore, collection, getDoc, getDocs, doc } from '@angular/fire/firestore';
 import { Catalog, Product } from '../models/catalog';
 
 @Injectable({ providedIn: 'root' })
@@ -20,31 +20,24 @@ export class CatalogDataService {
     return {
       id: snapshot.id,
       name: this.stringValue(data['name'], snapshot.id),
+      slogan: this.stringValue(data['slogan']),
       description: this.stringValue(data['description']),
       coverImageUrl: this.stringValue(data['coverImageUrl']),
     };
   }
 
-  async getAvailableProducts(catalogSlug: string): Promise<Product[]> {
+  async getProducts(catalogSlug: string): Promise<Product[]> {
     const products = collection(this.requireFirestore(), 'catalogs', catalogSlug, 'products');
-    const snapshot = await getDocs(query(products, where('available', '==', true)));
+    const snapshot = await getDocs(products);
 
-    return snapshot.docs.map((product) => {
-      const data = product.data();
-      return {
-        id: product.id,
-        name: this.stringValue(data['name'], product.id),
-        description: this.stringValue(data['description']),
-        imageUrl: this.stringValue(data['imageUrl']),
-        price: this.numberValue(data['price']),
-        currency: this.stringValue(data['currency'], 'MXN'),
-      };
-    });
+    return snapshot.docs.map((product) => this.toProduct(product.id, product.data()));
   }
 
   async getProduct(catalogSlug: string, productSlug: string): Promise<Product | null> {
-    const products = await this.getAvailableProducts(catalogSlug);
-    return products.find((product) => product.id === productSlug) ?? null;
+    const snapshot = await getDoc(
+      doc(this.requireFirestore(), 'catalogs', catalogSlug, 'products', productSlug),
+    );
+    return snapshot.exists() ? this.toProduct(snapshot.id, snapshot.data()) : null;
   }
 
   private requireFirestore(): Firestore {
@@ -58,10 +51,44 @@ export class CatalogDataService {
   }
 
   private stringValue(value: unknown, fallback = ''): string {
-    return typeof value === 'string' ? value : fallback;
+    if (typeof value !== 'string') {
+      return fallback;
+    }
+
+    return value.trim() || fallback;
   }
 
   private numberValue(value: unknown): number {
     return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  }
+
+  private toProduct(id: string, data: Record<string, unknown>): Product {
+    const saleType = data['saleType'] === 'unique' ? 'unique' : 'stock';
+    const stockQuantity = this.optionalStockQuantity(data['stockQuantity']);
+    const available = data['available'] === true && stockQuantity !== null && stockQuantity > 0;
+
+    return {
+      id,
+      name: this.stringValue(data['name'], id),
+      description: this.stringValue(data['description']),
+      imageUrl: this.stringValue(data['imageUrl']),
+      price: this.numberValue(data['price']),
+      currency: 'GTQ',
+      saleType,
+      stockQuantity,
+      available,
+      inventoryStatus:
+        !available && stockQuantity !== null && stockQuantity <= 0
+          ? saleType === 'unique'
+            ? 'sold'
+            : 'out_of_stock'
+          : available
+            ? 'available'
+            : 'unavailable',
+    };
+  }
+
+  private optionalStockQuantity(value: unknown): number | null {
+    return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
   }
 }

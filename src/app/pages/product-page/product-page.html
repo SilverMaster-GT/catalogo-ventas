@@ -55,7 +55,22 @@
       <div class="detail-copy">
         <span class="eyebrow"><span class="eyebrow-line"></span> {{ catalog()?.name }}</span>
         <mat-chip-set class="availability-chip-set" aria-label="Disponibilidad del producto">
-          <mat-chip class="availability-chip">DISPONIBLE</mat-chip>
+          <mat-chip
+            class="availability-chip"
+            [class.sold-chip]="product()?.inventoryStatus === 'sold'"
+            [class.out-of-stock-chip]="product()?.inventoryStatus === 'out_of_stock'"
+            [class.unavailable-chip]="product()?.inventoryStatus === 'unavailable'"
+          >
+            {{
+              product()?.inventoryStatus === 'sold'
+                ? 'VENDIDO'
+                : product()?.inventoryStatus === 'out_of_stock'
+                  ? 'AGOTADO'
+                  : product()?.inventoryStatus === 'unavailable'
+                    ? 'NO DISPONIBLE'
+                    : 'DISPONIBLE'
+            }}
+          </mat-chip>
         </mat-chip-set>
         <h1 class="serif">{{ product()?.name }}</h1>
         <p class="description">
@@ -66,10 +81,124 @@
         </p>
         <div class="price">
           {{
-            product()?.price | currency: product()?.currency || 'MXN' : 'symbol' : '1.2-2' : 'es-MX'
+            product()?.price | currency: product()?.currency || 'GTQ' : 'symbol' : '1.2-2' : 'es-GT'
           }}
         </div>
-        <p class="availability"><span></span> Disponible en este momento</p>
+        @if (product()?.available) {
+          <p class="availability"><span></span> Disponible para solicitar</p>
+          @if (!registeredOrder()) {
+            <a matButton="filled" class="order-cta" href="#order-form">Registrar pedido</a>
+          }
+          @if (
+            product()?.saleType === 'stock' &&
+            product()?.stockQuantity !== null &&
+            product()?.stockQuantity !== undefined
+          ) {
+            <p class="stock-note">Existencias: {{ product()?.stockQuantity }}</p>
+          }
+        } @else if (product()?.inventoryStatus === 'sold') {
+          <p class="stock-note">Esta pieza única ya fue vendida.</p>
+        } @else if (product()?.inventoryStatus === 'out_of_stock') {
+          <p class="stock-note">Este producto está agotado por el momento.</p>
+        } @else {
+          <p class="stock-note">
+            Este producto aún no está habilitado para pedidos. Verifica su disponibilidad y
+            existencias.
+          </p>
+        }
+
+        @if (product()?.available && !registeredOrder()) {
+          <section id="order-form" class="order-section" aria-labelledby="order-heading">
+            <h2 id="order-heading" class="serif">Registrar pedido</h2>
+            <p class="order-intro">
+              Completa tus datos para registrar el pedido. El equipo dará seguimiento a través de su
+              CRM.
+            </p>
+
+            <form [formGroup]="orderForm" (ngSubmit)="submitOrder()" novalidate>
+              <label>
+                Nombre de quien recibe
+                <input formControlName="recipientName" autocomplete="name" />
+              </label>
+              @if (
+                orderForm.controls.recipientName.touched && orderForm.controls.recipientName.invalid
+              ) {
+                <span class="field-error">Ingresa el nombre de quien recibirá el pedido.</span>
+              }
+
+              <div class="phone-fields">
+                <label>
+                  Teléfono 1
+                  <input
+                    formControlName="phoneOne"
+                    type="tel"
+                    autocomplete="tel"
+                    placeholder="5555-5555"
+                    maxlength="24"
+                  />
+                </label>
+                <label>
+                  Teléfono 2
+                  <input
+                    formControlName="phoneTwo"
+                    type="tel"
+                    autocomplete="tel"
+                    placeholder="+502 5555-5555"
+                    maxlength="24"
+                  />
+                </label>
+              </div>
+              @if (
+                (orderForm.controls.phoneOne.touched && orderForm.controls.phoneOne.invalid) ||
+                (orderForm.controls.phoneTwo.touched && orderForm.controls.phoneTwo.invalid)
+              ) {
+                <span class="field-error">
+                  Ingresa teléfonos de Guatemala de 8 dígitos, con o sin el prefijo +502.
+                </span>
+              }
+
+              <label>
+                Dirección de entrega
+                <textarea
+                  formControlName="deliveryAddress"
+                  rows="3"
+                  autocomplete="street-address"
+                  placeholder="Zona, colonia, municipio, departamento y referencias"
+                ></textarea>
+              </label>
+              @if (
+                orderForm.controls.deliveryAddress.touched &&
+                orderForm.controls.deliveryAddress.invalid
+              ) {
+                <span class="field-error">Ingresa la dirección completa de entrega.</span>
+              }
+
+              @if (orderError()) {
+                <p class="order-error" role="alert">{{ orderError() }}</p>
+              }
+
+              <button
+                matButton="filled"
+                class="submit-order"
+                type="submit"
+                [disabled]="orderForm.invalid || submittingOrder()"
+              >
+                {{ submittingOrder() ? 'Registrando pedido...' : 'Registrar pedido' }}
+              </button>
+            </form>
+          </section>
+        }
+
+        @if (registeredOrder(); as confirmation) {
+          <section class="order-success" role="status">
+            <h2 class="serif">Pedido registrado</h2>
+            <p>
+              Número de pedido: <strong>{{ confirmation.orderId }}</strong>. La unidad quedó
+              reservada y el pedido quedó registrado para seguimiento del equipo.
+            </p>
+          </section>
+        }
+
         <div class="detail-actions">
           <a matButton="outlined" [routerLink]="['/', catalogSlug()]">Volver a la colección</a>
         </div>

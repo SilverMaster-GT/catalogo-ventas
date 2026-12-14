@@ -2,12 +2,14 @@
 
 # Compiled output
 /dist
+/functions/lib
 /tmp
 /out-tsc
 /bazel-out
 
 # Node
 /node_modules
+/functions/node_modules
 npm-debug.log
 yarn-error.log
 
@@ -34,6 +36,9 @@ yarn-error.log
 .sass-cache/
 /connect.lock
 /coverage
+/firebase-debug.log
+/firestore-debug.log
+/ui-debug.log
 /libpeerconnection.log
 testem.log
 /typings

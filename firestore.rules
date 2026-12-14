@@ -2,17 +2,246 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    function catalogPath(catalogId) {
+      return /databases/$(database)/documents/catalogs/$(catalogId);
+    }
+
+    function productPath(catalogId, productId) {
+      return /databases/$(database)/documents/catalogs/$(catalogId)/products/$(productId);
+    }
+
+    function isPublishedCatalog(catalogId) {
+      let path = catalogPath(catalogId);
+      return exists(path) && get(path).data.published == true;
+    }
+
+    function isMissingDemoCatalog(catalogId) {
+      return catalogId == 'cafe-de-barrio' && !exists(catalogPath(catalogId));
+    }
+
+    function isDemoCatalogData() {
+      let data = request.resource.data;
+      return data.keys().hasAll(['name', 'slogan', 'description', 'coverImageUrl', 'published']) &&
+        data.keys().hasOnly(['name', 'slogan', 'description', 'coverImageUrl', 'published']) &&
+        data.name == 'Café de Barrio' &&
+        data.slogan == 'Café de especialidad para compartir buenos momentos.' &&
+        data.description == 'Café de especialidad y piezas para disfrutar tu ritual de cada día.' &&
+        data.coverImageUrl == 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=1200&q=85' &&
+        data.published == true;
+    }
+
+    function isDemoProductData(productId) {
+      let data = request.resource.data;
+      let expectedKeys = [
+        'name',
+        'description',
+        'imageUrl',
+        'price',
+        'currency',
+        'available',
+        'saleType',
+        'stockQuantity'
+      ];
+
+      return data.keys().hasAll(expectedKeys) &&
+        data.keys().hasOnly(expectedKeys) &&
+        (
+          (
+            productId == 'cafe-de-origen' &&
+            data.name == 'Café de origen' &&
+            data.description == 'Grano de altura, notas a chocolate y caramelo. Bolsa de 500 g.' &&
+            data.imageUrl == 'https://images.unsplash.com/photo-1552346989-e069318e20a5?auto=format&fit=crop&w=1000&q=85' &&
+            data.price == 285 &&
+            data.currency == 'GTQ' &&
+            data.available == true &&
+            data.saleType == 'unique' &&
+            data.stockQuantity == 1
+          ) || (
+            productId == 'mezcla-de-la-casa' &&
+            data.name == 'Mezcla de la casa' &&
+            data.description == 'Una mezcla balanceada para preparar espresso o café filtrado. Bolsa de 500 g.' &&
+            data.imageUrl == 'https://images.unsplash.com/photo-1447933601403-0c6688de566e?auto=format&fit=crop&w=1000&q=85' &&
+            data.price == 245 &&
+            data.currency == 'GTQ' &&
+            data.available == true &&
+            data.saleType == 'stock' &&
+            data.stockQuantity == 8
+          ) || (
+            productId == 'prensa-francesa' &&
+            data.name == 'Prensa francesa' &&
+            data.description == 'Prensa de vidrio y acero inoxidable, capacidad de 600 ml.' &&
+            data.imageUrl == 'https://images.unsplash.com/photo-1517256673644-36ad11246d21?auto=format&fit=crop&w=1000&q=85' &&
+            data.price == 590 &&
+            data.currency == 'GTQ' &&
+            data.available == true &&
+            data.saleType == 'stock' &&
+            data.stockQuantity == 4
+          ) || (
+            productId == 'taza-ceramica' &&
+            data.name == 'Taza de cerámica' &&
+            data.description == 'Taza artesanal esmaltada, hecha a mano en pequeños lotes.' &&
+            data.imageUrl == 'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?auto=format&fit=crop&w=1000&q=85' &&
+            data.price == 320 &&
+            data.currency == 'GTQ' &&
+            data.available == false &&
+            data.saleType == 'stock' &&
+            data.stockQuantity == 0
+          )
+        );
+    }
+
+    function validCustomer(customer) {
+      return customer is map &&
+        customer.keys().hasAll(['recipientName', 'phones', 'deliveryAddress']) &&
+        customer.keys().hasOnly(['recipientName', 'phones', 'deliveryAddress']) &&
+        customer.recipientName is string &&
+        customer.recipientName.size() >= 2 &&
+        customer.recipientName.size() <= 120 &&
+        customer.phones is list &&
+        customer.phones.size() == 2 &&
+        customer.phones[0] is string &&
+        customer.phones[0].matches('^\\+502[2-7][0-9]{7}$') &&
+        customer.phones[1] is string &&
+        customer.phones[1].matches('^\\+502[2-7][0-9]{7}$') &&
+        customer.deliveryAddress is string &&
+        customer.deliveryAddress.size() >= 8 &&
+        customer.deliveryAddress.size() <= 500;
+    }
+
+    function validOrder(orderId, order, catalogId, productId, productBefore, productAfter) {
+      let saleType = productBefore.keys().hasAny(['saleType']) &&
+          productBefore.saleType == 'unique'
+        ? 'unique'
+        : 'stock';
+      let remainingQuantity = saleType == 'unique'
+        ? 0
+        : productBefore.stockQuantity - 1;
+      let expectedName = productBefore.keys().hasAny(['name']) &&
+          productBefore.name is string
+        ? productBefore.name
+        : productId;
+      let expectedPrice = productBefore.keys().hasAny(['price']) &&
+          productBefore.price is number
+        ? productBefore.price
+        : 0;
+
+      return orderId.matches('^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$') &&
+        order.keys().hasAll([
+          'catalogId',
+          'productId',
+          'product',
+          'customer',
+          'status',
+          'createdAt'
+        ]) &&
+        order.keys().hasOnly([
+          'catalogId',
+          'productId',
+          'product',
+          'customer',
+          'status',
+          'createdAt'
+        ]) &&
+        order.catalogId == catalogId &&
+        order.productId == productId &&
+        order.product is map &&
+        order.product.keys().hasAll(['name', 'price', 'currency', 'saleType']) &&
+        order.product.keys().hasOnly(['name', 'price', 'currency', 'saleType']) &&
+        order.product.name == expectedName &&
+        order.product.price == expectedPrice &&
+        expectedPrice >= 0 &&
+        order.product.currency == 'GTQ' &&
+        order.product.saleType == saleType &&
+        validCustomer(order.customer) &&
+        order.status == 'pending_crm_follow_up' &&
+        order.createdAt == request.time &&
+        isPublishedCatalog(catalogId) &&
+        productBefore.available == true &&
+        productBefore.stockQuantity is int &&
+        productBefore.stockQuantity > 0 &&
+        productAfter.stockQuantity == remainingQuantity &&
+        productAfter.available == (remainingQuantity > 0) &&
+        productAfter.lastOrderId == orderId &&
+        productAfter.diff(productBefore).affectedKeys().hasOnly([
+          'stockQuantity',
+          'available',
+          'lastOrderId'
+        ]);
+    }
+
+    function validOrderCreate(orderId) {
+      let order = request.resource.data;
+      let catalogId = order.catalogId;
+      let productId = order.productId;
+      let path = productPath(catalogId, productId);
+      let productBefore = get(path).data;
+      let productAfter = getAfter(path).data;
+      let receiptPath = /databases/$(database)/documents/orderReceipts/$(orderId);
+      let receiptAfter = getAfter(receiptPath);
+
+      return existsAfter(receiptPath) &&
+        receiptAfter.data.orderId == orderId &&
+        validOrder(orderId, order, catalogId, productId, productBefore, productAfter);
+    }
+
+    function validProductReservation(catalogId, productId) {
+      let orderId = request.resource.data.keys().hasAny(['lastOrderId'])
+        ? request.resource.data.lastOrderId
+        : '';
+      let orderPath = /databases/$(database)/documents/orders/$(orderId);
+      let orderAfter = getAfter(orderPath);
+
+      return orderId is string &&
+        !exists(orderPath) &&
+        existsAfter(orderPath) &&
+        validOrder(
+          orderId,
+          orderAfter.data,
+          catalogId,
+          productId,
+          resource.data,
+          request.resource.data
+        );
+    }
+
+    function validReceiptCreate(orderId) {
+      let orderPath = /databases/$(database)/documents/orders/$(orderId);
+      let orderAfter = getAfter(orderPath);
+
+      return request.resource.data.keys().hasAll(['orderId']) &&
+        request.resource.data.keys().hasOnly(['orderId']) &&
+        request.resource.data.orderId == orderId &&
+        !exists(orderPath) &&
+        existsAfter(orderPath) &&
+        orderAfter.data.catalogId is string &&
+        orderAfter.data.productId is string;
+    }
+
     match /catalogs/{catalogId} {
-      allow get: if resource.data.published == true;
+      allow get: if isPublishedCatalog(catalogId) || isMissingDemoCatalog(catalogId);
       allow list: if false;
-      allow write: if false;
+      allow create: if isMissingDemoCatalog(catalogId) && isDemoCatalogData();
+      allow update, delete: if false;
 
       match /products/{productId} {
-        allow read: if get(
-          /databases/$(database)/documents/catalogs/$(catalogId)
-        ).data.published == true && resource.data.available == true;
-        allow write: if false;
+        allow get: if isPublishedCatalog(catalogId) || isMissingDemoCatalog(catalogId);
+        allow list: if isPublishedCatalog(catalogId);
+        allow create: if isMissingDemoCatalog(catalogId) && isDemoProductData(productId);
+        allow update: if validProductReservation(catalogId, productId);
+        allow delete: if false;
       }
+    }
+
+    match /orders/{orderId} {
+      allow create: if validOrderCreate(orderId);
+      allow get, list, update, delete: if false;
+    }
+
+    match /orderReceipts/{orderId} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if validReceiptCreate(orderId);
+      allow update, delete: if false;
     }
   }
 }

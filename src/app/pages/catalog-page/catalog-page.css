@@ -168,6 +168,7 @@
   color: #566a52;
   font-size: 8px;
   text-align: center;
+  background-color: white;
 }
 
 .products-section {
@@ -216,6 +217,10 @@
   transform: translateY(-3px);
 }
 
+.product-visual {
+  position: relative;
+}
+
 .product-image {
   position: relative;
   display: grid;
@@ -227,6 +232,8 @@
 }
 
 .product-image img {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -239,6 +246,7 @@
 
 .availability-chip-set {
   position: absolute;
+  z-index: 1;
   top: 12px;
   left: 12px;
 }
@@ -253,8 +261,21 @@
   letter-spacing: 0.8px;
 }
 
+.sold-chip,
+.out-of-stock-chip,
+.unavailable-chip {
+  background: #f1e8e3;
+  color: #82503d;
+}
+
+.out-of-stock-chip {
+  background: #f1eee1;
+  color: #76632e;
+}
+
 .image-arrow {
   position: absolute;
+  z-index: 2;
   right: 12px;
   bottom: 12px;
   display: grid;
@@ -267,10 +288,10 @@
 }
 
 .product-placeholder {
-  position: relative;
+  position: absolute;
+  z-index: 0;
+  inset: 0;
   display: grid;
-  width: 145px;
-  height: 170px;
   place-items: center;
 }
 
@@ -526,6 +547,12 @@
 @media (max-width: 390px) {
   .top-note {
     font-size: 8px;
+  }
+
+  .section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 7px;
   }
 
   .footer {

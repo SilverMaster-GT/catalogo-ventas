@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, NgZone, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -25,9 +25,15 @@ export class CatalogPage {
   private readonly route = inject(ActivatedRoute);
   private readonly data = inject(CatalogDataService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly zone = inject(NgZone);
 
   protected readonly catalog = signal<Catalog | null>(null);
   protected readonly products = signal<Product[]>([]);
+  protected readonly failedProductImageIds = signal<ReadonlySet<string>>(new Set());
+  protected readonly loadedProductImageIds = signal<ReadonlySet<string>>(new Set());
+  protected readonly availableProductCount = computed(
+    () => this.products().filter((product) => product.available).length,
+  );
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly catalogSlug = signal('');
@@ -39,6 +45,8 @@ export class CatalogPage {
         distinctUntilChanged(),
         switchMap((slug) => {
           this.catalogSlug.set(slug);
+          this.failedProductImageIds.set(new Set());
+          this.loadedProductImageIds.set(new Set());
           this.loading.set(true);
           this.error.set(null);
 
@@ -53,7 +61,7 @@ export class CatalogPage {
           return from(
             this.data.getCatalog(slug).then(async (catalog) => ({
               catalog,
-              products: catalog ? await this.data.getAvailableProducts(slug) : [],
+              products: catalog ? await this.data.getProducts(slug) : [],
               error: null,
             })),
           ).pipe(
@@ -70,11 +78,21 @@ export class CatalogPage {
         }),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((state) => {
-        this.catalog.set(state.catalog);
-        this.products.set(state.products);
-        this.error.set(state.error);
-        this.loading.set(false);
-      });
+      .subscribe((state) =>
+        this.zone.run(() => {
+          this.catalog.set(state.catalog);
+          this.products.set(state.products);
+          this.error.set(state.error);
+          this.loading.set(false);
+        }),
+      );
+  }
+
+  protected onProductImageError(productId: string): void {
+    this.failedProductImageIds.update((failedIds) => new Set(failedIds).add(productId));
+  }
+
+  protected onProductImageLoad(productId: string): void {
+    this.loadedProductImageIds.update((loadedIds) => new Set(loadedIds).add(productId));
   }
 }
